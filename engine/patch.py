@@ -15,11 +15,14 @@ def edit(path, changes):
     path.write_text(text, encoding="utf-8")
 
 edit(app / "build.gradle", [
+    ('compileSdk = 37', 'compileSdk = 35'),
+    ('versionCode 10000000', 'versionCode 101'),
+    ('versionName getVersionName()', 'versionName "1.0.1"'),
     ('applicationId "org.angelauramc.amethyst"', 'applicationId "com.hydron.launcher.engine"'),
     ("org.angelauramc.amethyst.scoped.", "com.hydron.launcher.engine.scoped."),
     ("'org.angelauramc.amethyst.debug'", "'com.hydron.launcher.engine.debug'"),
     ("'org.angelauramc.amethyst'", "'com.hydron.launcher.engine'"),
-    ('"Amethyst (Debug)"', '"Hydron (Engine Test)"'),
+    ('"Amethyst (Debug)"', '"Hydron Launcher"'),
     ('"Amethyst"', '"Hydron Launcher"'),
     ("signingConfig signingConfigs.customDebug", "signingConfig signingConfigs.debug"),
 ])
@@ -36,7 +39,11 @@ drawable.parent.mkdir(parents=True, exist_ok=True)
 drawable.write_text("""<vector xmlns:android="http://schemas.android.com/apk/res/android"
  android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
  <path android:fillColor="#101D2C" android:pathData="M0,0H108V108H0Z"/>
- <path android:fillColor="#29DBE5" android:pathData="M22,22H39V45H69V22H86V86H69V62H39V86H22Z"/>
+ <path android:fillColor="#12364B" android:pathData="M12,12H96V96H12Z"/>
+ <path android:fillColor="#0DB6CB" android:pathData="M23,23L39,14L49,23V44H62V23L78,14L87,23V84L71,94L62,84V62H49V84L33,94L23,84Z"/>
+ <path android:fillColor="#93FFF5" android:pathData="M23,23L39,14L49,23L33,34ZM62,23L78,14L87,23L71,34ZM33,44H49L62,44L71,52L55,61L33,52Z"/>
+ <path android:fillColor="#067E9F" android:pathData="M33,34L49,23V44H33ZM71,34L87,23V84L71,94ZM33,62L49,62V84L33,94Z"/>
+ <path android:fillColor="#28E5E6" android:pathData="M23,23L33,34V52L55,61L71,52V34L62,23V44H49V23L33,34V44L23,50ZM23,84L33,94V62L23,55Z"/>
 </vector>
 """, encoding="utf-8")
 java = app / "src/main/java/net/kdt/pojavlaunch"

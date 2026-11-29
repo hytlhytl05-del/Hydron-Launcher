@@ -52,7 +52,7 @@ jobs:
           test -x "$manager"
           echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
           echo "sdk.dir=$sdk" > upstream/local.properties
-          "$manager" 'platforms;android-37' 'ndk;27.3.13750724'
+          "$manager" 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.3.13750724'
       - name: Apply Hydron integration
         run: python3 engine/patch.py upstream
       - name: Generate language list
@@ -61,18 +61,26 @@ jobs:
       - name: Build actual engine APK
         working-directory: upstream
         run: gradle --no-daemon :app_pojavlauncher:assembleDebug
+      - name: Verify APK version and identity
+        run: |
+          apk=upstream/app_pojavlauncher/build/outputs/apk/debug/app_pojavlauncher-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > apk-info.txt
+          grep -F "name='com.hydron.launcher.engine.debug'" apk-info.txt
+          grep -F "versionCode='101'" apk-info.txt
+          grep -F "versionName='1.0.1'" apk-info.txt
+          grep -F "application-label:'Hydron Launcher'" apk-info.txt
       - name: Collect APK and corresponding integration source information
         run: |
           mkdir -p out
-          cp upstream/app_pojavlauncher/build/outputs/apk/debug/app_pojavlauncher-debug.apk out/Hydron-engine-test.apk
-          cp engine/README.md engine/patch.py out/
+          cp upstream/app_pojavlauncher/build/outputs/apk/debug/app_pojavlauncher-debug.apk out/Hydron-1.0.1-engine.apk
+          cp engine/README.md engine/patch.py apk-info.txt out/
           cp upstream/LICENSE out/UPSTREAM-LICENSE
           git -C upstream diff > out/upstream-modifications.patch
           git -C upstream submodule status --recursive > out/submodule-revisions.txt
           cp upstream/app_pojavlauncher/src/main/assets/HYDRON_ENGINE_NOTICE.txt out/
-          sha256sum out/Hydron-engine-test.apk > out/SHA256SUMS
+          sha256sum out/Hydron-1.0.1-engine.apk > out/SHA256SUMS
       - uses: actions/upload-artifact@v5
         with:
-          name: Hydron-engine-APK-UNTESTED
+          name: Hydron-1.0.1-engine-UNTESTED
           path: out/
           if-no-files-found: error
