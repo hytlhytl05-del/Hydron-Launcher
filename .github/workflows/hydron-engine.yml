@@ -1,0 +1,78 @@
+name: Hydron integrated game engine
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'engine/**'
+      - '.github/workflows/hydron-engine.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  assemble-engine:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Checkout licensed engine source at verified build revision
+        uses: actions/checkout@v5
+        with:
+          repository: AngelAuraMC/Amethyst-Android
+          ref: 9423d6054115767b56de7ed0b83ed18fc1eba3c2
+          submodules: recursive
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Get Java 8 component from pinned upstream run
+        uses: dawidd6/action-download-artifact@v9
+        with:
+          repo: AngelAuraMC/angelauramc-openjdk-build
+          run_id: 41266229539
+          name: jre8-pojav
+          path: upstream/app_pojavlauncher/src/main/assets/components/jre
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          validate-wrappers: false
+          gradle-version: '9.6.1'
+      - name: Locate SDK and required native build tools
+        shell: bash
+        run: |
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -d "$sdk"
+          manager="$(command -v sdkmanager || true)"
+          if [[ -z "$manager" ]]; then
+            manager="$(find "$sdk/cmdline-tools" -type f -path '*/bin/sdkmanager' | sort -V | tail -1)"
+          fi
+          test -x "$manager"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "sdk.dir=$sdk" > upstream/local.properties
+          "$manager" 'platforms;android-37' 'ndk;27.3.13750724'
+      - name: Apply Hydron integration
+        run: python3 engine/patch.py upstream
+      - name: Generate language list
+        working-directory: upstream
+        run: bash scripts/languagelist_updater.sh
+      - name: Build actual engine APK
+        working-directory: upstream
+        run: gradle --no-daemon :app_pojavlauncher:assembleDebug
+      - name: Collect APK and corresponding integration source information
+        run: |
+          mkdir -p out
+          cp upstream/app_pojavlauncher/build/outputs/apk/debug/app_pojavlauncher-debug.apk out/Hydron-engine-test.apk
+          cp engine/README.md engine/patch.py out/
+          cp upstream/LICENSE out/UPSTREAM-LICENSE
+          git -C upstream diff > out/upstream-modifications.patch
+          git -C upstream submodule status --recursive > out/submodule-revisions.txt
+          cp upstream/app_pojavlauncher/src/main/assets/HYDRON_ENGINE_NOTICE.txt out/
+          sha256sum out/Hydron-engine-test.apk > out/SHA256SUMS
+      - uses: actions/upload-artifact@v5
+        with:
+          name: Hydron-engine-APK-UNTESTED
+          path: out/
+          if-no-files-found: error
