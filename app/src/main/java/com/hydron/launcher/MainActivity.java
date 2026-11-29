@@ -50,7 +50,8 @@ public class MainActivity extends Activity {
   LinearLayout panels=new LinearLayout(this);panels.setOrientation(LinearLayout.HORIZONTAL);
   LinearLayout left=new LinearLayout(this),right=new LinearLayout(this);left.setOrientation(1);right.setOrientation(1);
   panels.addView(left,new LinearLayout.LayoutParams(0,-2,1));panels.addView(right,new LinearLayout.LayoutParams(0,-2,1));add(body,panels);
-  add(left,text("نسخة اختبار 0.5 — المحرك غير مدمج",15,0xffb9cbe0));
+  add(left,text("نسخة 0.6 — اختبار المحرك",15,0xffb9cbe0));
+  add(left,button("اختبار Java 25 والرسوميات",()->startActivity(new Intent(this,EngineActivity.class))));
   add(left,button("Resource Packs — إدارة",this::packs));add(left,button("محرر الأزرار — إضافة / حذف / تغيير",this::edit));
   add(left,button("وضع الأداء — حالة الدعم",()->new AlertDialog.Builder(this).setTitle("الأداء").setMessage("FPS ودقة اللعبة وتخصيص RAM غير متاحة قبل دمج المحرك.").setPositiveButton("حسناً",null).show()));
   selectedVersion=text("Java  "+selected,23,0xffffffff);add(right,selectedVersion);add(right,button("اختيار الإصدار الرسمي",this::refreshVersions));versionStatus=text("لم تُجلب قائمة الإصدارات بعد",14,0xffb9cbe0);add(right,versionStatus);

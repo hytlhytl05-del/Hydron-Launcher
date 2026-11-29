@@ -28,6 +28,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: '8.9'
+      - name: Install native build tools
+        run: sdkmanager 'ndk;27.2.12479018' 'cmake;3.22.1'
       - name: Run core tests
         run: bash tests/run.sh
       - name: Compile Android preview

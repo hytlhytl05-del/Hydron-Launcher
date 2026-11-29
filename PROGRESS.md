@@ -10,3 +10,8 @@ Landscape activity, fullscreen launcher, local named profile, direct Ely.by HTTP
 
 ## 0.5
 Added real multi-touch input test surface (not Minecraft), configurable joystick, keyboard and mouse event routing, sword icon mapped to left mouse, plus use button mapped to right mouse, fixed central crosshair. New control layout uses separate preferences; old layout remains stored but is not migrated. Android game runtime/rendering/entitlement remain unimplemented.
+
+## 0.6 engine work
+- Download/install pinned OpenJDK 25 for arm64 and x86_64 with SHA-256, archive validation and native JNI_CreateJavaVM probe in separate process.
+- Android OpenGL ES 3 live rendering and measured test FPS, not game FPS.
+- Added NDK/CMake CI. JVM probe not yet validated on devices; it may fail with Android linker or HotSpot constraints. SDL3/LWJGL game integration, native client graphics, sound, licensing and launch remain outstanding. No playable APK.
