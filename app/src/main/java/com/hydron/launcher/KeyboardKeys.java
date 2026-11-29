@@ -1,7 +1,7 @@
 package com.hydron.launcher;
 import java.util.*;
 public final class KeyboardKeys{
- public record Key(int code,String name){}
+ public static final class Key{private final int code;private final String name;public Key(int code,String name){this.code=code;this.name=name;}public int code(){return code;}public String name(){return name;}}
  private static final List<Key> KEYS=make();
  private static List<Key> make(){
   List<Key> k=new ArrayList<>();add(k,32,"Space");add(k,39,"Apostrophe");add(k,44,"Comma");add(k,45,"Minus");add(k,46,"Period");add(k,47,"Slash");

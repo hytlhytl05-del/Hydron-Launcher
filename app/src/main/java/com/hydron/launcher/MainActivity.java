@@ -20,7 +20,13 @@ public class MainActivity extends Activity {
  private ControlMap controls;private TextView versionStatus,selectedVersion;private JSONArray catalog;
  private LinearLayout body;private Editor editor;private String selected="26.3";private boolean editing=false;
  private int dp(float n){return (int)(getResources().getDisplayMetrics().density*n+.5f);}
- @Override public void onCreate(Bundle b){super.onCreate(b);controls=loadControls();selected=getPreferences(0).getString("version","26.3");home();}
+ @Override public void onCreate(Bundle b){super.onCreate(b);try{controls=loadControls();selected=getPreferences(0).getString("version","26.3");home();}catch(RuntimeException | LinkageError e){startupError(e);}}
+ private void startupError(Throwable e){
+  android.util.Log.e("HydronStartup","Unable to open launcher",e);
+  ScrollView s=new ScrollView(this);LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(20),dp(28),dp(20),dp(20));s.addView(l);
+  TextView t=new TextView(this);t.setText("Hydron Launcher — Startup error\n"+e.getClass().getName()+": "+String.valueOf(e.getMessage()));t.setTextIsSelectable(true);l.addView(t);
+  Button reset=new Button(this);reset.setText("Reset saved control layout and retry");reset.setOnClickListener(v->{getPreferences(0).edit().remove("controls").apply();recreate();});l.addView(reset);setContentView(s);
+ }
  private TextView text(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setPadding(dp(10),dp(8),dp(10),dp(8));return t;}
  private Button button(String s,Runnable r){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(0xffeffaff);b.setBackground(new PixelButton());b.setOnClickListener(v->r.run());return b;}
  private final class PixelButton extends android.graphics.drawable.Drawable{
@@ -33,8 +39,8 @@ public class MainActivity extends Activity {
  private void add(LinearLayout to,View v){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(dp(4),dp(5),dp(4),dp(5));to.addView(v,p);}
  private void full(boolean on){if(Build.VERSION.SDK_INT>=30){getWindow().setDecorFitsSystemWindows(!on);WindowInsetsController c=getWindow().getInsetsController();if(c!=null){if(on){c.hide(WindowInsets.Type.systemBars());c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);}else c.show(WindowInsets.Type.systemBars());}}else getWindow().getDecorView().setSystemUiVisibility(on?5894:0);}
  private void home(){
-  editing=false;full(false);ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(BG);body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(20),dp(28),dp(20),dp(24));scroll.addView(body);setContentView(scroll);
-  add(body,text("H  HYDRON LAUNCHER",28,CYAN));add(body,text("نسخة اختبار 0.3 — لا تشغّل اللعبة",15,0xffb9cbe0));
+  editing=false;ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(BG);body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(20),dp(28),dp(20),dp(24));scroll.addView(body);setContentView(scroll);
+  add(body,text("H  HYDRON LAUNCHER",28,CYAN));add(body,text("نسخة اختبار 0.3.1 — لا تشغّل اللعبة",15,0xffb9cbe0));
   selectedVersion=text("Java  "+selected,23,0xffffffff);add(body,selectedVersion);add(body,button("جلب الإصدارات الرسمية",this::refreshVersions));versionStatus=text("لم تُجلب قائمة الإصدارات بعد",14,0xffb9cbe0);add(body,versionStatus);
   add(body,button("Resource Packs — استيراد وإدارة",this::packs));add(body,button("محرر الأزرار — إضافة / حذف / تغيير",this::edit));
   add(body,button("وضع الأداء — حالة الدعم",()->new AlertDialog.Builder(this).setTitle("الأداء").setMessage("إعداد RAM ودقة اللعبة وFPS تتطلب محرك Java وطبقة الرسوميات. لا يتم تطبيق أي إعداد وهمي في هذه المرحلة.").setPositiveButton("حسناً",null).show()));
@@ -59,7 +65,7 @@ public class MainActivity extends Activity {
  private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
  private ControlMap loadControls(){String raw=getPreferences(0).getString("controls",null);if(raw==null)return ControlMap.defaults();try{ControlMap m=new ControlMap();JSONArray a=new JSONArray(raw);for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);m.put(new ControlMap.Control(o.getString("id"),o.getString("label"),o.getInt("key"),(float)o.getDouble("x"),(float)o.getDouble("y"),(float)o.getDouble("size"),(float)o.getDouble("opacity")));}return m;}catch(Exception e){return ControlMap.defaults();}}
  private void save(){try{JSONArray a=new JSONArray();for(ControlMap.Control c:controls.all()){JSONObject o=new JSONObject();o.put("id",c.id());o.put("label",c.label());o.put("key",c.key());o.put("x",c.x());o.put("y",c.y());o.put("size",c.size());o.put("opacity",c.opacity());a.put(o);}getPreferences(0).edit().putString("controls",a.toString()).apply();}catch(Exception e){toast("تعذر الحفظ");}}
- private void edit(){editing=true;full(true);LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setBackgroundColor(BG);LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER);for(View b:new View[]{button("+ زر",()->change(null)),button("افتراضي",()->{controls=ControlMap.defaults();save();editor.invalidate();}),button("حفظ وخروج",()->{save();home();})})bar.addView(b,new LinearLayout.LayoutParams(0,dp(48),1));l.addView(bar);l.addView(text("اسحب الأزرار لتغيير مكانها • اضغط زرّاً لتعديله أو حذفه",14,0xffc4d6ed));editor=new Editor(this);l.addView(editor,new LinearLayout.LayoutParams(-1,0,1));setContentView(l);}
+ private void edit(){editing=true;full(true);LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setBackgroundColor(BG);LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER);for(View b:new View[]{button("+ زر",()->change(null)),button("افتراضي",()->{controls=ControlMap.defaults();save();editor.invalidate();}),button("حفظ وخروج",()->{save();full(false);home();})})bar.addView(b,new LinearLayout.LayoutParams(0,dp(48),1));l.addView(bar);l.addView(text("اسحب الأزرار لتغيير مكانها • اضغط زرّاً لتعديله أو حذفه",14,0xffc4d6ed));editor=new Editor(this);l.addView(editor,new LinearLayout.LayoutParams(-1,0,1));setContentView(l);}
  private void change(ControlMap.Control old){
   LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(18),0,dp(18),0);EditText label=new EditText(this);label.setHint("اسم الزر (مثلاً G)");label.setSingleLine();if(old!=null)label.setText(old.label());l.addView(label);
   List<KeyboardKeys.Key> keys=KeyboardKeys.all();Spinner key=new Spinner(this);String[] names=keys.stream().map(KeyboardKeys.Key::name).toArray(String[]::new);ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,names);adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);key.setAdapter(adapter);int initial=old==null?71:old.key();for(int i=0;i<keys.size();i++)if(keys.get(i).code()==initial){key.setSelection(i);break;}
@@ -74,6 +80,6 @@ public class MainActivity extends Activity {
   @Override public boolean onTouchEvent(MotionEvent e){float x=e.getX(),y=e.getY(),min=Math.min(getWidth(),getHeight());switch(e.getActionMasked()){case MotionEvent.ACTION_DOWN:active=null;moved=false;x0=x;y0=y;List<ControlMap.Control> cs=controls.all();for(int i=cs.size()-1;i>=0;i--){ControlMap.Control b=cs.get(i);float r=b.size()*min/2;if(Math.abs(x-b.x()*getWidth())<=r&&Math.abs(y-b.y()*getHeight())<=r){active=b.id();break;}}return true;case MotionEvent.ACTION_MOVE:if(active!=null){if(Math.hypot(x-x0,y-y0)>dp(5))moved=true;if(moved){controls.move(active,x/getWidth(),y/getHeight());invalidate();}}return true;case MotionEvent.ACTION_UP:if(active!=null){if(moved)save();else for(ControlMap.Control b:controls.all())if(b.id().equals(active)){change(b);break;}}active=null;performClick();return true;case MotionEvent.ACTION_CANCEL:if(moved)save();active=null;return true;}return true;}
   @Override public boolean performClick(){super.performClick();return true;}
  }
- @Override public void onBackPressed(){if(editing){save();home();}else super.onBackPressed();}
+ @Override public void onBackPressed(){if(editing){save();full(false);home();}else super.onBackPressed();}
  @Override protected void onDestroy(){io.shutdownNow();super.onDestroy();}
 }

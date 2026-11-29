@@ -1,12 +1,14 @@
 package com.hydron.launcher;
 import java.util.*;
 public final class ControlMap {
- public record Control(String id,String label,int key,float x,float y,float size,float opacity){
-  public Control {
-   Objects.requireNonNull(id); Objects.requireNonNull(label);
-   if(id.isBlank()||label.isBlank()||key<0||!Float.isFinite(x)||!Float.isFinite(y)||!Float.isFinite(size)||!Float.isFinite(opacity))throw new IllegalArgumentException("Invalid control");
-   size=Math.max(.04f,Math.min(.30f,size)); x=Math.max(size/2,Math.min(1-size/2,x)); y=Math.max(size/2,Math.min(1-size/2,y)); opacity=Math.max(.15f,Math.min(1,opacity));
+ public static final class Control{
+  private final String id,label;private final int key;private final float x,y,size,opacity;
+  public Control(String id,String label,int key,float x,float y,float size,float opacity){
+   this.id=Objects.requireNonNull(id);this.label=Objects.requireNonNull(label);
+   if(id.trim().isEmpty()||label.trim().isEmpty()||key<0||!Float.isFinite(x)||!Float.isFinite(y)||!Float.isFinite(size)||!Float.isFinite(opacity))throw new IllegalArgumentException("Invalid control");
+   this.key=key;this.size=Math.max(.04f,Math.min(.30f,size));this.x=Math.max(this.size/2,Math.min(1-this.size/2,x));this.y=Math.max(this.size/2,Math.min(1-this.size/2,y));this.opacity=Math.max(.15f,Math.min(1,opacity));
   }
+  public String id(){return id;}public String label(){return label;}public int key(){return key;}public float x(){return x;}public float y(){return y;}public float size(){return size;}public float opacity(){return opacity;}
  }
  private final LinkedHashMap<String,Control> items=new LinkedHashMap<>();
  public void put(Control c){items.put(c.id(),c);}
