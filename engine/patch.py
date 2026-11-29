@@ -87,7 +87,15 @@ credit.write_text("Hydron engine integration is derived from Amethyst Android / 
 from shutil import copyfile
 assets_dir = Path(__file__).resolve().parent / "ui"
 for name in ("activity_pojav_launcher.xml", "fragment_launcher.xml"):
-    copyfile(assets_dir / name, app / "src/main/res/layout" / name)
+    res = app / "src/main/res"
+    # Replace every resource-qualified variant; landscape uses layout-land.
+    destinations = [res / "layout" / name]
+    destinations.extend(d / name for d in res.glob("layout-*") if (d / name).is_file())
+    for destination in destinations:
+        copyfile(assets_dir / name, destination)
+        if destination.read_bytes() != (assets_dir / name).read_bytes():
+            raise RuntimeError("UI replacement failed: " + str(destination))
+    print("Hydron UI installed:", ", ".join(str(d.relative_to(res)) for d in destinations))
 for name in ("hydron_landscape.xml", "hydron_panel.xml", "hydron_button.xml", "hydron_play.xml"):
     copyfile(assets_dir / name, app / "src/main/res/drawable" / name)
 menu = java / "fragments/MainMenuFragment.java"

@@ -18,3 +18,5 @@ Build fix: match androidnsbypass's required compile API 36.1. Keep app version a
 
 ## Hydron custom interface (1.0.1)
 Replaces launcher activity and main fragment XML with the Hydron dark cyan landscape layout. Existing real account spinner, version selector, launch event, progress system, control editor and preferences are preserved. New pack/shader ZIP imports use the selected game's directory and existing account restrictions; shader activation needs a compatible game mod. Native control codes preserved, renamed actual mouse buttons to sword/+; joystick restyled. Not the exact reference art; original vector landscape background. Microsoft/local supported according to upstream entitlement checks; Ely.by not yet integrated. Gameplay not verified on physical device.
+
+Landscape fix: replace both layout/ and layout-land/ (and any other existing qualified variants). CI inspects compiled APK XML for Hydron UI text in both variants before publishing. Version remains 1.0.1. This verifies packaged resources, not gameplay or visual accuracy on device.

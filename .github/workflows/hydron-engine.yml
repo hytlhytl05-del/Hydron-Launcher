@@ -69,19 +69,22 @@ jobs:
           grep -F "versionCode='101'" apk-info.txt
           grep -F "versionName='1.0.1'" apk-info.txt
           grep -F "application-label:'Hydron Launcher'" apk-info.txt
+      - name: Verify compiled Hydron landscape interface
+        run: |
+          python3 engine/verify_ui.py upstream/app_pojavlauncher/build/outputs/apk/debug/app_pojavlauncher-debug.apk "$ANDROID_HOME/build-tools/35.0.0/aapt" | tee hydron-ui-check.txt
       - name: Collect APK and corresponding integration source information
         run: |
           mkdir -p out
-          cp upstream/app_pojavlauncher/build/outputs/apk/debug/app_pojavlauncher-debug.apk out/Hydron-1.0.1-engine.apk
-          cp engine/README.md engine/patch.py apk-info.txt out/
+          cp upstream/app_pojavlauncher/build/outputs/apk/debug/app_pojavlauncher-debug.apk out/Hydron-1.0.1-landscape.apk
+          cp engine/README.md engine/patch.py engine/verify_ui.py apk-info.txt hydron-ui-check.txt out/
           cp -r engine/ui out/ui
           cp upstream/LICENSE out/UPSTREAM-LICENSE
           git -C upstream diff > out/upstream-modifications.patch
           git -C upstream submodule status --recursive > out/submodule-revisions.txt
           cp upstream/app_pojavlauncher/src/main/assets/HYDRON_ENGINE_NOTICE.txt out/
-          sha256sum out/Hydron-1.0.1-engine.apk > out/SHA256SUMS
+          sha256sum out/Hydron-1.0.1-landscape.apk > out/SHA256SUMS
       - uses: actions/upload-artifact@v5
         with:
-          name: Hydron-1.0.1-engine-UNTESTED
+          name: Hydron-1.0.1-LANDSCAPE-UI
           path: out/
           if-no-files-found: error
