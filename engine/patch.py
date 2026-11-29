@@ -15,7 +15,7 @@ def edit(path, changes):
     path.write_text(text, encoding="utf-8")
 
 edit(app / "build.gradle", [
-    ('compileSdk = 37', 'compileSdk = 35'),
+    ('compileSdk = 37', 'compileSdk { version = release(36) { minorApiLevel = 1 } }'),
     ('versionCode 10000000', 'versionCode 101'),
     ('versionName getVersionName()', 'versionName "1.0.1"'),
     ('applicationId "org.angelauramc.amethyst"', 'applicationId "com.hydron.launcher.engine"'),

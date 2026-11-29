@@ -52,7 +52,7 @@ jobs:
           test -x "$manager"
           echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
           echo "sdk.dir=$sdk" > upstream/local.properties
-          "$manager" 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.3.13750724'
+          "$manager" 'platforms;android-36.1' 'build-tools;35.0.0' 'ndk;27.3.13750724' 'cmake;3.22.1'
       - name: Apply Hydron integration
         run: python3 engine/patch.py upstream
       - name: Generate language list
