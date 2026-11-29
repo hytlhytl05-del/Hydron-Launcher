@@ -18,6 +18,7 @@ public class MainActivity extends Activity {
  private static final int BG=0xff0b1222,CYAN=0xff29dbe5;
  private final ExecutorService io=Executors.newSingleThreadExecutor();
  private ControlMap controls;private TextView versionStatus,selectedVersion;private JSONArray catalog;
+ private ElyAuth.Session elySession;private boolean offlineSelected=true;private boolean loggingIn=false;private boolean closed=false;
  private LinearLayout body;private Editor editor;private String selected="26.3";private boolean editing=false;
  private int dp(float n){return (int)(getResources().getDisplayMetrics().density*n+.5f);}
  @Override public void onCreate(Bundle b){super.onCreate(b);try{controls=loadControls();selected=getPreferences(0).getString("version","26.3");home();}catch(RuntimeException | LinkageError e){startupError(e);}}
@@ -38,13 +39,55 @@ public class MainActivity extends Activity {
  }
  private void add(LinearLayout to,View v){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(dp(4),dp(5),dp(4),dp(5));to.addView(v,p);}
  private void full(boolean on){if(Build.VERSION.SDK_INT>=30){getWindow().setDecorFitsSystemWindows(!on);WindowInsetsController c=getWindow().getInsetsController();if(c!=null){if(on){c.hide(WindowInsets.Type.systemBars());c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);}else c.show(WindowInsets.Type.systemBars());}}else getWindow().getDecorView().setSystemUiVisibility(on?5894:0);}
+ private String localName(){return getPreferences(0).getString("offlineName","Player");}
+ private String accountLabel(){return !offlineSelected&&elySession!=null?"Ely.by — "+elySession.name:"Offline — "+localName();}
  private void home(){
-  editing=false;ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(BG);body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(20),dp(28),dp(20),dp(24));scroll.addView(body);setContentView(scroll);
-  add(body,text("H  HYDRON LAUNCHER",28,CYAN));add(body,text("نسخة اختبار 0.3.1 — لا تشغّل اللعبة",15,0xffb9cbe0));
-  selectedVersion=text("Java  "+selected,23,0xffffffff);add(body,selectedVersion);add(body,button("جلب الإصدارات الرسمية",this::refreshVersions));versionStatus=text("لم تُجلب قائمة الإصدارات بعد",14,0xffb9cbe0);add(body,versionStatus);
-  add(body,button("Resource Packs — استيراد وإدارة",this::packs));add(body,button("محرر الأزرار — إضافة / حذف / تغيير",this::edit));
-  add(body,button("وضع الأداء — حالة الدعم",()->new AlertDialog.Builder(this).setTitle("الأداء").setMessage("إعداد RAM ودقة اللعبة وFPS تتطلب محرك Java وطبقة الرسوميات. لا يتم تطبيق أي إعداد وهمي في هذه المرحلة.").setPositiveButton("حسناً",null).show()));
-  add(body,text("تشغيل Minecraft غير متاح في هذه النسخة: محرك Android Java والرسوميات والمصادقة غير مدمجة. لا يتم استدعاء أي لانشر خارجي.",15,0xffffcc8a));
+  editing=false;ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(BG);
+  body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(14),dp(12),dp(14),dp(12));scroll.addView(body);setContentView(scroll);
+  LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
+  TextView brand=text("H  HYDRON LAUNCHER",26,CYAN);top.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+  top.addView(button(accountLabel(),this::accounts),new LinearLayout.LayoutParams(-2,dp(48)));add(body,top);
+  LinearLayout panels=new LinearLayout(this);panels.setOrientation(LinearLayout.HORIZONTAL);
+  LinearLayout left=new LinearLayout(this),right=new LinearLayout(this);left.setOrientation(1);right.setOrientation(1);
+  panels.addView(left,new LinearLayout.LayoutParams(0,-2,1));panels.addView(right,new LinearLayout.LayoutParams(0,-2,1));add(body,panels);
+  add(left,text("نسخة اختبار 0.4 — المحرك غير مدمج",15,0xffb9cbe0));
+  add(left,button("Resource Packs — إدارة",this::packs));add(left,button("محرر الأزرار — إضافة / حذف / تغيير",this::edit));
+  add(left,button("وضع الأداء — حالة الدعم",()->new AlertDialog.Builder(this).setTitle("الأداء").setMessage("FPS ودقة اللعبة وتخصيص RAM غير متاحة قبل دمج المحرك.").setPositiveButton("حسناً",null).show()));
+  selectedVersion=text("Java  "+selected,23,0xffffffff);add(right,selectedVersion);add(right,button("اختيار الإصدار الرسمي",this::refreshVersions));versionStatus=text("لم تُجلب قائمة الإصدارات بعد",14,0xffb9cbe0);add(right,versionStatus);
+  Button launch=button("تشغيل Minecraft — غير جاهز",()->{});launch.setEnabled(false);launch.setAlpha(.5f);add(right,launch);
+  add(right,text("يلزم محرك Java وLWJGL متوافقان مع Android. الحساب المحلي أو Ely.by لا يثبت ملكية Minecraft.",14,0xffffcc8a));
+  scroll.post(()->{if(!closed&&!editing)full(true);});
+ }
+ private void accounts(){
+  new AlertDialog.Builder(this).setTitle("الحسابات — "+accountLabel()).setItems(new String[]{"Offline — ملف محلي","Ely.by — تسجيل الدخول","تسجيل خروج Ely.by"},(d,i)->{
+   if(i==0)offlineDialog();
+   else if(i==1)elyDialog();
+   else{elySession=null;offlineSelected=true;home();toast("تم حذف جلسة Ely.by من ذاكرة التطبيق");}
+  }).setNegativeButton("إغلاق",null).show();
+ }
+ private void offlineDialog(){
+  EditText input=new EditText(this);input.setSingleLine(true);input.setText(localName());input.setHint("Player name");
+  AlertDialog d=new AlertDialog.Builder(this).setTitle("Offline — اسم الملف المحلي").setMessage("لإعدادات اللعب المحلي المسموح فقط، وليس بديلاً عن شراء اللعبة.").setView(input).setPositiveButton("حفظ",null).setNegativeButton("إلغاء",null).create();
+  d.setOnShowListener(v->d.getButton(-1).setOnClickListener(w->{String n=input.getText().toString().trim();if(!n.matches("[A-Za-z0-9_]{3,16}")){input.setError("3–16 أحرف إنجليزية أو أرقام أو _");return;}getPreferences(0).edit().putString("offlineName",n).apply();offlineSelected=true;d.dismiss();home();}));d.show();
+ }
+ private void elyDialog(){
+  if(loggingIn){toast("جاري تسجيل الدخول بالفعل");return;}
+  if(elySession!=null){offlineSelected=false;home();return;}
+  LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(20),0,dp(20),0);
+  EditText user=new EditText(this),password=new EditText(this),otp=new EditText(this);
+  user.setHint("Ely.by email or username");user.setSingleLine(true);user.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+  password.setHint("Password");password.setSingleLine(true);password.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+  otp.setHint("2FA code (optional)");otp.setSingleLine(true);otp.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+  for(EditText e:new EditText[]{user,password,otp}){e.setSaveEnabled(false);e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);l.addView(e);}
+  ScrollView s=new ScrollView(this);s.addView(l);AlertDialog d=new AlertDialog.Builder(this).setTitle("Ely.by").setMessage("يُرسل تسجيل الدخول مباشرة إلى Ely.by عبر HTTPS. كلمة المرور والجلسة لا تُحفظان على القرص.").setView(s).setPositiveButton("دخول",null).setNegativeButton("إلغاء",null).create();
+  d.setOnShowListener(v->d.getButton(-1).setOnClickListener(w->{
+   String u=user.getText().toString().trim(),p=password.getText().toString(),code=otp.getText().toString().trim();
+   if(u.isEmpty()||p.isEmpty()){user.setError("أدخل بيانات الحساب");return;}
+   if(!code.isEmpty()&&!code.matches("[0-9]{6}")){otp.setError("6 digits");return;}
+   password.setText("");otp.setText("");d.dismiss();loggingIn=true;toast("جاري الاتصال بـ Ely.by");
+   io.execute(()->{try{ElyAuth.Session session=ElyAuth.login(u,p,code);runOnUiThread(()->{if(closed)return;loggingIn=false;elySession=session;offlineSelected=false;home();toast("تم تسجيل الدخول إلى Ely.by");});}
+    catch(Exception e){runOnUiThread(()->{if(closed)return;loggingIn=false;new AlertDialog.Builder(this).setTitle("تعذر تسجيل الدخول").setMessage(e instanceof ElyAuth.AuthException?e.getMessage():"تعذر الاتصال بخادم Ely.by. تحقق من الإنترنت.").setPositiveButton("إعادة المحاولة",(dd,ww)->elyDialog()).setNegativeButton("إغلاق",null).show();});}});
+  }));d.show();
  }
  private void refreshVersions(){versionStatus.setText("جاري الاتصال بـ Mojang…");io.execute(()->{try{JSONObject json=Versions.fetch(Versions.MANIFEST);JSONArray a=json.getJSONArray("versions");runOnUiThread(()->{if(editing||isFinishing())return;catalog=a;versionStatus.setText("تم جلب "+a.length()+" إصداراً من المصدر الرسمي");chooseVersion();});}catch(Exception e){runOnUiThread(()->{if(!editing&&!isFinishing())versionStatus.setText("فشل جلب الإصدارات: "+e.getMessage());});}});}
  private void chooseVersion(){
@@ -81,5 +124,5 @@ public class MainActivity extends Activity {
   @Override public boolean performClick(){super.performClick();return true;}
  }
  @Override public void onBackPressed(){if(editing){save();full(false);home();}else super.onBackPressed();}
- @Override protected void onDestroy(){io.shutdownNow();super.onDestroy();}
+ @Override protected void onDestroy(){closed=true;elySession=null;io.shutdownNow();super.onDestroy();}
 }
