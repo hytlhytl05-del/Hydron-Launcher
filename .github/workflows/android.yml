@@ -6,6 +6,7 @@ on:
     paths-ignore:
       - 'engine/**'
       - '.github/workflows/hydron-engine.yml'
+      - '.github/workflows/hydron-screenshot.yml'
 permissions:
   contents: read
 jobs:
