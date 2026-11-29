@@ -1,12 +1,12 @@
 package com.hydron.launcher;
 import java.util.*;
 public final class TouchInput{
- public interface Sink extends ControlMap.InputSink{void camera(float dx,float dy);}
+ public interface Sink extends ControlMap.InputSink{void camera(float dx,float dy); default void mouse(int button,boolean pressed){}}
  private final Sink sink;private final ControlMap.InputRouter keys;
  private final Map<Integer,float[]> camera=new HashMap<>();
  private final Map<Integer,Integer> joystick=new HashMap<>();
  private Integer stickPointer;private float stickX,stickY;
- public TouchInput(Sink sink){this.sink=Objects.requireNonNull(sink);keys=new ControlMap.InputRouter(sink);}
+ public TouchInput(Sink sink){this.sink=Objects.requireNonNull(sink);keys=new ControlMap.InputRouter((code,pressed)->{if(ControlMap.isMouse(code))sink.mouse(code-ControlMap.MOUSE_BASE,pressed);else if(code!=ControlMap.JOYSTICK)sink.key(code,pressed);});}
  public void buttonDown(int id,int key){up(id);keys.down(id,key);}
  public void cameraDown(int id,float x,float y){up(id);camera.put(id,new float[]{x,y});}
  public void cameraMove(int id,float x,float y){float[] old=camera.get(id);if(old!=null&&Float.isFinite(x)&&Float.isFinite(y)){sink.camera(x-old[0],y-old[1]);old[0]=x;old[1]=y;}}

@@ -12,7 +12,7 @@ public final class KeyboardKeys{
   String[] locks={"Caps Lock","Scroll Lock","Num Lock","Print Screen","Pause"};for(int i=0;i<locks.length;i++)add(k,280+i,locks[i]);
   for(int i=0;i<25;i++)add(k,290+i,"F"+(i+1));for(int i=0;i<10;i++)add(k,320+i,"Numpad "+i);
   String[] kp={"Numpad decimal","Numpad divide","Numpad multiply","Numpad subtract","Numpad add","Numpad enter","Numpad equal"};for(int i=0;i<kp.length;i++)add(k,330+i,kp[i]);
-  String[] mod={"Left Shift","Left Ctrl","Left Alt","Left Super","Right Shift","Right Ctrl","Right Alt","Right Super","Menu"};for(int i=0;i<mod.length;i++)add(k,340+i,mod[i]);return Collections.unmodifiableList(k);
+  String[] mod={"Left Shift","Left Ctrl","Left Alt","Left Super","Right Shift","Right Ctrl","Right Alt","Right Super","Menu"};for(int i=0;i<mod.length;i++)add(k,340+i,mod[i]);add(k,ControlMap.JOYSTICK,"Joystick (WASD)");for(int i=0;i<8;i++)add(k,ControlMap.MOUSE_BASE+i,i==0?"Mouse left — Attack":i==1?"Mouse right — Use":i==2?"Mouse middle":"Mouse "+(i+1));return Collections.unmodifiableList(k);
  }
  private static void add(List<Key> list,int code,String name){list.add(new Key(code,name));}
  public static List<Key> all(){return KEYS;}

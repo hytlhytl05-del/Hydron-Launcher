@@ -11,6 +11,9 @@ public class Stage3Test{
   List<String> events=new ArrayList<>();TouchInput t=new TouchInput(new TouchInput.Sink(){public void key(int k,boolean p){events.add(k+":"+p);}public void camera(float x,float y){events.add(x+","+y);}});
   t.buttonDown(1,87);check(t.stickDown(2,100,100));t.stickMove(2,130,70,50);t.cameraDown(3,2,2);t.cameraMove(3,5,6);t.up(1);t.up(2);t.releaseAll();
   check(events.equals(List.of("87:true","68:true","3.0,4.0","87:false","68:false")));
-  System.out.println("PASS: verified file and touch routing tests");
+  List<String> mouse=new ArrayList<>();TouchInput m=new TouchInput(new TouchInput.Sink(){public void key(int k,boolean p){throw new AssertionError("Mouse routed to keyboard");}public void camera(float x,float y){}public void mouse(int k,boolean p){mouse.add(k+":"+p);}});
+  m.buttonDown(1,ControlMap.MOUSE_BASE);m.buttonDown(2,ControlMap.MOUSE_BASE);m.up(1);m.up(2);m.buttonDown(3,ControlMap.MOUSE_BASE+1);m.releaseAll();check(mouse.equals(List.of("0:true","0:false","1:true","1:false")));
+  check(ControlMap.defaults().all().stream().anyMatch(c->c.key()==ControlMap.JOYSTICK));check(KeyboardKeys.contains(ControlMap.MOUSE_BASE));check(KeyboardKeys.contains(ControlMap.JOYSTICK));
+  System.out.println("PASS: verified files, joystick, keyboard and mouse routing tests");
  }
 }

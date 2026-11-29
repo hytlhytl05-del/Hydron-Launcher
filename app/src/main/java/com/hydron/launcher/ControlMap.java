@@ -1,6 +1,8 @@
 package com.hydron.launcher;
 import java.util.*;
 public final class ControlMap {
+ public static final int JOYSTICK=1000, MOUSE_BASE=1001;
+ public static boolean isMouse(int code){return code>=MOUSE_BASE&&code<MOUSE_BASE+8;}
  public static final class Control{
   private final String id,label;private final int key;private final float x,y,size,opacity;
   public Control(String id,String label,int key,float x,float y,float size,float opacity){
@@ -18,13 +20,17 @@ public final class ControlMap {
  public void move(String id,float x,float y){Control c=items.get(id);if(c!=null)put(new Control(id,c.label(),c.key(),x,y,c.size(),c.opacity()));}
  public static ControlMap defaults(){
   ControlMap m=new ControlMap();
-  m.put(new Control("forward","W",87,.13f,.65f,.10f,.65f));
-  m.put(new Control("left","A",65,.06f,.79f,.10f,.65f));
-  m.put(new Control("back","S",83,.13f,.91f,.10f,.65f));
-  m.put(new Control("right","D",68,.20f,.79f,.10f,.65f));
-  m.put(new Control("jump","↑",32,.92f,.60f,.10f,.65f));
-  m.put(new Control("sneak","↓",340,.92f,.80f,.10f,.65f));
-  m.put(new Control("g","G",71,.77f,.88f,.10f,.65f));return m;
+  m.put(new Control("stick","Joystick",JOYSTICK,.14f,.73f,.30f,.65f));
+  m.put(new Control("jump","↑",32,.92f,.45f,.15f,.75f));
+  m.put(new Control("sneak","↓",340,.92f,.66f,.15f,.75f));
+  m.put(new Control("sprint",">>",341,.80f,.55f,.15f,.75f));
+  m.put(new Control("g","G",71,.70f,.84f,.15f,.75f));
+  m.put(new Control("attack","⚔",MOUSE_BASE,.82f,.84f,.15f,.75f));
+  m.put(new Control("use","＋",MOUSE_BASE+1,.94f,.84f,.15f,.75f));
+  m.put(new Control("inventory","E",69,.52f,.10f,.11f,.75f));
+  m.put(new Control("camera","F5",294,.43f,.10f,.11f,.75f));
+  m.put(new Control("chat","T",84,.60f,.10f,.11f,.75f));
+  m.put(new Control("menu","☰",256,.68f,.10f,.11f,.75f));return m;
  }
  public interface InputSink{void key(int glfwKey,boolean pressed);}
  public static final class InputRouter{

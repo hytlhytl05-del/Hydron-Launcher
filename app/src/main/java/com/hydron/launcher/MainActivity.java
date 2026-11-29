@@ -19,14 +19,14 @@ public class MainActivity extends Activity {
  private final ExecutorService io=Executors.newSingleThreadExecutor();
  private ControlMap controls;private TextView versionStatus,selectedVersion;private JSONArray catalog;
  private ElyAuth.Session elySession;private boolean offlineSelected=true;private boolean loggingIn=false;private boolean closed=false;
- private LinearLayout body;private Editor editor;private String selected="26.3";private boolean editing=false;
+ private LinearLayout body;private Editor editor;private String selected="26.3";private boolean editing=false;private boolean testing=false;
  private int dp(float n){return (int)(getResources().getDisplayMetrics().density*n+.5f);}
  @Override public void onCreate(Bundle b){super.onCreate(b);try{controls=loadControls();selected=getPreferences(0).getString("version","26.3");home();}catch(RuntimeException | LinkageError e){startupError(e);}}
  private void startupError(Throwable e){
   android.util.Log.e("HydronStartup","Unable to open launcher",e);
   ScrollView s=new ScrollView(this);LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(20),dp(28),dp(20),dp(20));s.addView(l);
   TextView t=new TextView(this);t.setText("Hydron Launcher — Startup error\n"+e.getClass().getName()+": "+String.valueOf(e.getMessage()));t.setTextIsSelectable(true);l.addView(t);
-  Button reset=new Button(this);reset.setText("Reset saved control layout and retry");reset.setOnClickListener(v->{getPreferences(0).edit().remove("controls").apply();recreate();});l.addView(reset);setContentView(s);
+  Button reset=new Button(this);reset.setText("Reset saved control layout and retry");reset.setOnClickListener(v->{getPreferences(0).edit().remove("controlsV5").apply();recreate();});l.addView(reset);setContentView(s);
  }
  private TextView text(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setPadding(dp(10),dp(8),dp(10),dp(8));return t;}
  private Button button(String s,Runnable r){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(0xffeffaff);b.setBackground(new PixelButton());b.setOnClickListener(v->r.run());return b;}
@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
  private String localName(){return getPreferences(0).getString("offlineName","Player");}
  private String accountLabel(){return !offlineSelected&&elySession!=null?"Ely.by — "+elySession.name:"Offline — "+localName();}
  private void home(){
-  editing=false;ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(BG);
+  editing=false;testing=false;ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(BG);
   body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(14),dp(12),dp(14),dp(12));scroll.addView(body);setContentView(scroll);
   LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);
   TextView brand=text("H  HYDRON LAUNCHER",26,CYAN);top.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
@@ -50,7 +50,7 @@ public class MainActivity extends Activity {
   LinearLayout panels=new LinearLayout(this);panels.setOrientation(LinearLayout.HORIZONTAL);
   LinearLayout left=new LinearLayout(this),right=new LinearLayout(this);left.setOrientation(1);right.setOrientation(1);
   panels.addView(left,new LinearLayout.LayoutParams(0,-2,1));panels.addView(right,new LinearLayout.LayoutParams(0,-2,1));add(body,panels);
-  add(left,text("نسخة اختبار 0.4 — المحرك غير مدمج",15,0xffb9cbe0));
+  add(left,text("نسخة اختبار 0.5 — المحرك غير مدمج",15,0xffb9cbe0));
   add(left,button("Resource Packs — إدارة",this::packs));add(left,button("محرر الأزرار — إضافة / حذف / تغيير",this::edit));
   add(left,button("وضع الأداء — حالة الدعم",()->new AlertDialog.Builder(this).setTitle("الأداء").setMessage("FPS ودقة اللعبة وتخصيص RAM غير متاحة قبل دمج المحرك.").setPositiveButton("حسناً",null).show()));
   selectedVersion=text("Java  "+selected,23,0xffffffff);add(right,selectedVersion);add(right,button("اختيار الإصدار الرسمي",this::refreshVersions));versionStatus=text("لم تُجلب قائمة الإصدارات بعد",14,0xffb9cbe0);add(right,versionStatus);
@@ -106,23 +106,66 @@ public class MainActivity extends Activity {
  }
  @Override protected void onActivityResult(int r,int c,Intent data){super.onActivityResult(r,c,data);if(r!=51||c!=RESULT_OK||data==null||data.getData()==null)return;Uri uri=data.getData();io.execute(()->{try{String name="pack.zip";try(Cursor cursor=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){if(cursor!=null&&cursor.moveToFirst())name=cursor.getString(0);}try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new IOException("Cannot open file");File f=PackStore.install(in,packDir(),name);runOnUiThread(()->toast("تم استيراد "+f.getName()));}}catch(Exception e){runOnUiThread(()->toast("فشل الاستيراد: "+e.getMessage()));}});}
  private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
- private ControlMap loadControls(){String raw=getPreferences(0).getString("controls",null);if(raw==null)return ControlMap.defaults();try{ControlMap m=new ControlMap();JSONArray a=new JSONArray(raw);for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);m.put(new ControlMap.Control(o.getString("id"),o.getString("label"),o.getInt("key"),(float)o.getDouble("x"),(float)o.getDouble("y"),(float)o.getDouble("size"),(float)o.getDouble("opacity")));}return m;}catch(Exception e){return ControlMap.defaults();}}
- private void save(){try{JSONArray a=new JSONArray();for(ControlMap.Control c:controls.all()){JSONObject o=new JSONObject();o.put("id",c.id());o.put("label",c.label());o.put("key",c.key());o.put("x",c.x());o.put("y",c.y());o.put("size",c.size());o.put("opacity",c.opacity());a.put(o);}getPreferences(0).edit().putString("controls",a.toString()).apply();}catch(Exception e){toast("تعذر الحفظ");}}
- private void edit(){editing=true;full(true);LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setBackgroundColor(BG);LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER);for(View b:new View[]{button("+ زر",()->change(null)),button("افتراضي",()->{controls=ControlMap.defaults();save();editor.invalidate();}),button("حفظ وخروج",()->{save();full(false);home();})})bar.addView(b,new LinearLayout.LayoutParams(0,dp(48),1));l.addView(bar);l.addView(text("اسحب الأزرار لتغيير مكانها • اضغط زرّاً لتعديله أو حذفه",14,0xffc4d6ed));editor=new Editor(this);l.addView(editor,new LinearLayout.LayoutParams(-1,0,1));setContentView(l);}
+ private ControlMap loadControls(){String raw=getPreferences(0).getString("controlsV5",null);if(raw==null)return ControlMap.defaults();try{ControlMap m=new ControlMap();JSONArray a=new JSONArray(raw);for(int i=0;i<a.length();i++){JSONObject o=a.getJSONObject(i);m.put(new ControlMap.Control(o.getString("id"),o.getString("label"),o.getInt("key"),(float)o.getDouble("x"),(float)o.getDouble("y"),(float)o.getDouble("size"),(float)o.getDouble("opacity")));}return m;}catch(Exception e){return ControlMap.defaults();}}
+ private void save(){try{JSONArray a=new JSONArray();for(ControlMap.Control c:controls.all()){JSONObject o=new JSONObject();o.put("id",c.id());o.put("label",c.label());o.put("key",c.key());o.put("x",c.x());o.put("y",c.y());o.put("size",c.size());o.put("opacity",c.opacity());a.put(o);}getPreferences(0).edit().putString("controlsV5",a.toString()).apply();}catch(Exception e){toast("تعذر الحفظ");}}
+ private void edit(){editing=true;testing=false;full(true);LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setBackgroundColor(BG);LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER);for(View b:new View[]{button("+ زر",()->change(null)),button("افتراضي",()->{controls=ControlMap.defaults();save();editor.invalidate();}),button("اختبار اللمس",this::testControls),button("حفظ وخروج",()->{save();full(false);home();})})bar.addView(b,new LinearLayout.LayoutParams(0,dp(48),1));l.addView(bar);l.addView(text("اسحب الأزرار لتغيير مكانها • اضغط زرّاً لتعديله أو حذفه",14,0xffc4d6ed));editor=new Editor(this);l.addView(editor,new LinearLayout.LayoutParams(-1,0,1));setContentView(l);}
  private void change(ControlMap.Control old){
   LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(18),0,dp(18),0);EditText label=new EditText(this);label.setHint("اسم الزر (مثلاً G)");label.setSingleLine();if(old!=null)label.setText(old.label());l.addView(label);
   List<KeyboardKeys.Key> keys=KeyboardKeys.all();Spinner key=new Spinner(this);String[] names=keys.stream().map(KeyboardKeys.Key::name).toArray(String[]::new);ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,names);adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);key.setAdapter(adapter);int initial=old==null?71:old.key();for(int i=0;i<keys.size();i++)if(keys.get(i).code()==initial){key.setSelection(i);break;}
-  l.addView(text("وظيفة الزر — مفتاح الكيبورد",14,0xffffffff));l.addView(key);l.addView(text("الحجم",14,0xffffffff));SeekBar sz=new SeekBar(this);sz.setMax(26);sz.setProgress(old==null?6:Math.round(old.size()*100)-4);l.addView(sz);l.addView(text("الشفافية",14,0xffffffff));SeekBar op=new SeekBar(this);op.setMax(85);op.setProgress(old==null?50:Math.round(old.opacity()*100)-15);l.addView(op);
+  l.addView(text("وظيفة الزر — كيبورد / ماوس / جويستيك",14,0xffffffff));l.addView(key);l.addView(text("الحجم",14,0xffffffff));SeekBar sz=new SeekBar(this);sz.setMax(26);sz.setProgress(old==null?6:Math.round(old.size()*100)-4);l.addView(sz);l.addView(text("الشفافية",14,0xffffffff));SeekBar op=new SeekBar(this);op.setMax(85);op.setProgress(old==null?50:Math.round(old.opacity()*100)-15);l.addView(op);
   AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle(old==null?"إضافة زر":"تعديل زر").setView(l).setPositiveButton("حفظ",null).setNegativeButton("إلغاء",null);if(old!=null)b.setNeutralButton("حذف",(d,w)->{controls.remove(old.id());save();editor.invalidate();});AlertDialog dialog=b.create();
   dialog.setOnShowListener(v->dialog.getButton(-1).setOnClickListener(w->{try{String s=label.getText().toString().trim();int k=keys.get(key.getSelectedItemPosition()).code();if(s.isEmpty())s=keys.get(key.getSelectedItemPosition()).name();controls.put(new ControlMap.Control(old==null?UUID.randomUUID().toString():old.id(),s,k,old==null?.5f:old.x(),old==null?.5f:old.y(),(sz.getProgress()+4)/100f,(op.getProgress()+15)/100f));save();editor.invalidate();dialog.dismiss();}catch(Exception e){label.setError("تعذر حفظ الزر");}}));dialog.show();
  }
+ private void crosshair(Canvas c,Paint p){float x=c.getWidth()/2f,y=c.getHeight()/2f,r=dp(9);p.setColor(0xff000000);p.setStrokeWidth(dp(4));c.drawLine(x-r,y,x+r,y,p);c.drawLine(x,y-r,x,y+r,p);p.setColor(0xffffffff);p.setStrokeWidth(dp(2));c.drawLine(x-r,y,x+r,y,p);c.drawLine(x,y-r,x,y+r,p);}
+ private void pixel(Canvas c,Paint p,float x,float y,float r,float opacity){
+  float d=Math.max(1,r*.10f);int a=(int)(opacity*255);
+  p.setColor(0xff131b18);p.setAlpha(a);c.drawRect(x-r+d,y-r,x+r-d,y+r,p);c.drawRect(x-r,y-r+d,x+r,y+r-d,p);
+  p.setColor(0xffa9b4a9);p.setAlpha(a);c.drawRect(x-r+d,y-r+d,x+r-d,y+r-d,p);
+  p.setColor(0xff4b594e);p.setAlpha(a);c.drawRect(x-r+d,y-r+3*d,x+r-d,y+r-d,p);
+  p.setColor(0xff7b8d7d);p.setAlpha(a);c.drawRect(x-r+2*d,y-r+2*d,x+r-2*d,y+r-3*d,p);p.setAlpha(255);
+ }
+ private void drawControl(Canvas c,Paint p,ControlMap.Control b,float dx,float dy,boolean pressed,int w,int h){
+  float x=b.x()*w,y=b.y()*h,r=b.size()*Math.min(w,h)/2;
+  if(b.key()==ControlMap.JOYSTICK){pixel(c,p,x,y,r,b.opacity()*.8f);pixel(c,p,x+dx,y+dy,r*.42f,b.opacity());return;}
+  pixel(c,p,x,y,r,pressed?1:b.opacity());p.setColor(0xff101a15);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(Math.max(dp(10),r*.9f));c.drawText(b.label(),x,y-(p.ascent()+p.descent())/2,p);
+ }
+ private ControlMap.Control hit(float x,float y,int w,int h){List<ControlMap.Control> cs=controls.all();for(int i=cs.size()-1;i>=0;i--){ControlMap.Control b=cs.get(i);float r=b.size()*Math.min(w,h)/2;if(Math.abs(x-b.x()*w)<=r&&Math.abs(y-b.y()*h)<=r)return b;}return null;}
  private class Editor extends View{
   private final Paint p=new Paint(3);private String active;private float x0,y0;private boolean moved;
   Editor(Context c){super(c);setContentDescription("محرر التحكم");}
-  protected void onDraw(Canvas c){super.onDraw(c);c.drawColor(0xff101d2c);float min=Math.min(getWidth(),getHeight());p.setColor(0xff263a4e);p.setStrokeWidth(1);for(int i=1;i<10;i++){c.drawLine(getWidth()*i/10f,0,getWidth()*i/10f,getHeight(),p);c.drawLine(0,getHeight()*i/10f,getWidth(),getHeight()*i/10f,p);}for(ControlMap.Control b:controls.all()){float x=b.x()*getWidth(),y=b.y()*getHeight(),r=b.size()*min/2;p.setColor(0xff171d1d);p.setAlpha((int)(255*b.opacity()));c.drawRect(x-r,y-r,x+r,y+r,p);p.setColor(0xffa8b2a9);p.setAlpha((int)(255*b.opacity()));c.drawRect(x-r+dp(2),y-r+dp(2),x+r-dp(2),y+r-dp(2),p);p.setColor(0xff66766c);p.setAlpha((int)(255*b.opacity()));c.drawRect(x-r+dp(4),y-r+dp(4),x+r-dp(4),y+r-dp(5),p);p.setAlpha(255);p.setColor(0xff121b18);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(Math.max(dp(10),r*.8f));c.drawText(b.label(),x,y-(p.ascent()+p.descent())/2,p);}}
-  @Override public boolean onTouchEvent(MotionEvent e){float x=e.getX(),y=e.getY(),min=Math.min(getWidth(),getHeight());switch(e.getActionMasked()){case MotionEvent.ACTION_DOWN:active=null;moved=false;x0=x;y0=y;List<ControlMap.Control> cs=controls.all();for(int i=cs.size()-1;i>=0;i--){ControlMap.Control b=cs.get(i);float r=b.size()*min/2;if(Math.abs(x-b.x()*getWidth())<=r&&Math.abs(y-b.y()*getHeight())<=r){active=b.id();break;}}return true;case MotionEvent.ACTION_MOVE:if(active!=null){if(Math.hypot(x-x0,y-y0)>dp(5))moved=true;if(moved){controls.move(active,x/getWidth(),y/getHeight());invalidate();}}return true;case MotionEvent.ACTION_UP:if(active!=null){if(moved)save();else for(ControlMap.Control b:controls.all())if(b.id().equals(active)){change(b);break;}}active=null;performClick();return true;case MotionEvent.ACTION_CANCEL:if(moved)save();active=null;return true;}return true;}
+  protected void onDraw(Canvas c){super.onDraw(c);c.drawColor(0xff101d2c);p.setColor(0xff263a4e);p.setStrokeWidth(1);for(int i=1;i<10;i++){c.drawLine(getWidth()*i/10f,0,getWidth()*i/10f,getHeight(),p);c.drawLine(0,getHeight()*i/10f,getWidth(),getHeight()*i/10f,p);}for(ControlMap.Control b:controls.all())drawControl(c,p,b,0,0,false,getWidth(),getHeight());crosshair(c,p);}
+  @Override public boolean onTouchEvent(MotionEvent e){float x=e.getX(),y=e.getY();switch(e.getActionMasked()){
+   case MotionEvent.ACTION_DOWN:ControlMap.Control b=hit(x,y,getWidth(),getHeight());active=b==null?null:b.id();moved=false;x0=x;y0=y;return true;
+   case MotionEvent.ACTION_MOVE:if(active!=null){if(Math.hypot(x-x0,y-y0)>dp(5))moved=true;if(moved){controls.move(active,x/getWidth(),y/getHeight());invalidate();}}return true;
+   case MotionEvent.ACTION_UP:if(active!=null){if(moved)save();else for(ControlMap.Control item:controls.all())if(item.id().equals(active)){change(item);break;}}active=null;performClick();return true;
+   case MotionEvent.ACTION_CANCEL:if(moved)save();active=null;return true;}return true;}
   @Override public boolean performClick(){super.performClick();return true;}
  }
- @Override public void onBackPressed(){if(editing){save();full(false);home();}else super.onBackPressed();}
+ private void testControls(){
+  save();editing=true;testing=true;full(true);LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setBackgroundColor(BG);
+  LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.addView(button("رجوع للمحرر",this::edit));TextView info=text("اختبار المدخلات فقط — ليست اللعبة",15,0xffffffff);bar.addView(info,new LinearLayout.LayoutParams(0,-2,1));l.addView(bar);
+  TestPad pad=new TestPad(this,info);l.addView(pad,new LinearLayout.LayoutParams(-1,0,1));setContentView(l);
+ }
+ private final class TestPad extends View {
+  final Paint p=new Paint(3);final TextView status;final Set<Integer> held=new HashSet<>(),mouseHeld=new HashSet<>();final Map<Integer,ControlMap.Control> pointers=new HashMap<>();
+  float dx,dy;Integer joystickId;ControlMap.Control joystick;float cameraX,cameraY;
+  final TouchInput input=new TouchInput(new TouchInput.Sink(){
+   public void key(int code,boolean down){if(down)held.add(code);else held.remove(code);report();}
+   public void mouse(int button,boolean down){if(down)mouseHeld.add(button);else mouseHeld.remove(button);report();}
+   public void camera(float x,float y){cameraX+=x;cameraY+=y;report();}
+  });
+  TestPad(Context c,TextView status){super(c);this.status=status;setContentDescription("Touch input test");}
+  void report(){if(status!=null)status.setText("Keys: "+held+" | Mouse: "+mouseHeld+" | Camera: "+Math.round(cameraX)+","+Math.round(cameraY));invalidate();}
+  @Override protected void onDraw(Canvas c){c.drawColor(0xff172c35);for(ControlMap.Control b:controls.all()){boolean stick=joystick!=null&&joystick.id().equals(b.id());drawControl(c,p,b,stick?dx:0,stick?dy:0,held.contains(b.key())||(ControlMap.isMouse(b.key())&&mouseHeld.contains(b.key()-ControlMap.MOUSE_BASE)),getWidth(),getHeight());}crosshair(c,p);}
+  float radius(ControlMap.Control b){return b.size()*Math.min(getWidth(),getHeight())/2;}
+  void down(int id,float x,float y){ControlMap.Control b=hit(x,y,getWidth(),getHeight());if(b==null){input.cameraDown(id,x,y);return;}pointers.put(id,b);
+   if(b.key()==ControlMap.JOYSTICK){if(joystickId==null&&input.stickDown(id,b.x()*getWidth(),b.y()*getHeight())){joystickId=id;joystick=b;move(id,x,y);}}else input.buttonDown(id,b.key());}
+  void move(int id,float x,float y){if(Objects.equals(joystickId,id)&&joystick!=null){float r=radius(joystick);float a=x-joystick.x()*getWidth(),b=y-joystick.y()*getHeight();float len=(float)Math.hypot(a,b),factor=len>r*.55f?r*.55f/len:1;dx=a*factor;dy=b*factor;input.stickMove(id,x,y,r*.75f);}else if(!pointers.containsKey(id))input.cameraMove(id,x,y);}
+  void up(int id){input.up(id);pointers.remove(id);if(Objects.equals(joystickId,id)){joystickId=null;joystick=null;dx=dy=0;}}
+  void release(){input.releaseAll();pointers.clear();joystickId=null;joystick=null;dx=dy=0;invalidate();}
+  @Override public boolean onTouchEvent(MotionEvent e){int a=e.getActionMasked(),i=e.getActionIndex();if(a==MotionEvent.ACTION_DOWN||a==MotionEvent.ACTION_POINTER_DOWN)down(e.getPointerId(i),e.getX(i),e.getY(i));else if(a==MotionEvent.ACTION_MOVE){for(int n=0;n<e.getPointerCount();n++)move(e.getPointerId(n),e.getX(n),e.getY(n));}else if(a==MotionEvent.ACTION_UP||a==MotionEvent.ACTION_POINTER_UP)up(e.getPointerId(i));else if(a==MotionEvent.ACTION_CANCEL)release();invalidate();return true;}
+  @Override protected void onDetachedFromWindow(){release();super.onDetachedFromWindow();}
+ }
+ @Override public void onBackPressed(){if(testing){edit();}else if(editing){save();full(false);home();}else super.onBackPressed();}
  @Override protected void onDestroy(){closed=true;elySession=null;io.shutdownNow();super.onDestroy();}
 }

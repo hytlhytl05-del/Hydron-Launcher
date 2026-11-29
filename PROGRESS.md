@@ -7,3 +7,6 @@
 
 ## 0.4
 Landscape activity, fullscreen launcher, local named profile, direct Ely.by HTTPS authentication with optional 2FA. Password is not persisted; session stays in memory. Not tested with a real Ely.by account. No game entitlement validation, Java runtime, rendering or game session integration yet. Offline profile is only local configuration, not authorization. No game launch button is enabled.
+
+## 0.5
+Added real multi-touch input test surface (not Minecraft), configurable joystick, keyboard and mouse event routing, sword icon mapped to left mouse, plus use button mapped to right mouse, fixed central crosshair. New control layout uses separate preferences; old layout remains stored but is not migrated. Android game runtime/rendering/entitlement remain unimplemented.
