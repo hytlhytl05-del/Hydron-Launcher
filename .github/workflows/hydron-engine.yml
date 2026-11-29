@@ -74,6 +74,7 @@ jobs:
           mkdir -p out
           cp upstream/app_pojavlauncher/build/outputs/apk/debug/app_pojavlauncher-debug.apk out/Hydron-1.0.1-engine.apk
           cp engine/README.md engine/patch.py apk-info.txt out/
+          cp -r engine/ui out/ui
           cp upstream/LICENSE out/UPSTREAM-LICENSE
           git -C upstream diff > out/upstream-modifications.patch
           git -C upstream submodule status --recursive > out/submodule-revisions.txt

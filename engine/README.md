@@ -15,3 +15,6 @@ Application ID: com.hydron.launcher.engine.debug (separate from the original pro
 Application versionName 1.0.1, versionCode 101. Compile SDK 36.1, target SDK 34; custom cyan H Android vector icon. CI checks the compiled APK identity and version. This remains an unverified engine build. Future application version increments require matching versionCode increments; debug signing across CI runners is not guaranteed to permit in-place updates.
 
 Build fix: match androidnsbypass's required compile API 36.1. Keep app version and minimum/target API unchanged.
+
+## Hydron custom interface (1.0.1)
+Replaces launcher activity and main fragment XML with the Hydron dark cyan landscape layout. Existing real account spinner, version selector, launch event, progress system, control editor and preferences are preserved. New pack/shader ZIP imports use the selected game's directory and existing account restrictions; shader activation needs a compatible game mod. Native control codes preserved, renamed actual mouse buttons to sword/+; joystick restyled. Not the exact reference art; original vector landscape background. Microsoft/local supported according to upstream entitlement checks; Ely.by not yet integrated. Gameplay not verified on physical device.

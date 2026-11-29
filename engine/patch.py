@@ -82,3 +82,68 @@ credit.write_text("Hydron engine integration is derived from Amethyst Android / 
  "Source: https://github.com/AngelAuraMC/Amethyst-Android\\n"
  "Integration patches: https://github.com/hytlhytl05-del/Hydron-Launcher/tree/main/engine\\n"
  "Unofficial Minecraft launcher; Minecraft is not included.\\n", encoding="utf-8")
+
+# Replace the actual launcher layouts, keeping its original resource IDs and launch handlers.
+from shutil import copyfile
+assets_dir = Path(__file__).resolve().parent / "ui"
+for name in ("activity_pojav_launcher.xml", "fragment_launcher.xml"):
+    copyfile(assets_dir / name, app / "src/main/res/layout" / name)
+for name in ("hydron_landscape.xml", "hydron_panel.xml", "hydron_button.xml", "hydron_play.xml"):
+    copyfile(assets_dir / name, app / "src/main/res/drawable" / name)
+menu = java / "fragments/MainMenuFragment.java"
+edit(menu, [
+    ('public MainMenuFragment(){', '''private String hydronFolder = "resourcepacks";
+    private final androidx.activity.result.ActivityResultLauncher<String[]> hydronImport =
+        registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.OpenDocument(), uri -> {
+            if (uri == null || !isAdded() || !hasOnlineProfile()) return;
+            final android.content.Context context = requireContext().getApplicationContext();
+            final java.io.File destination = new java.io.File(getCurrentProfileDirectory(), hydronFolder);
+            final boolean pack = hydronFolder.equals("resourcepacks");
+            net.kdt.pojavlaunch.PojavApplication.sExecutorService.execute(() -> {
+                String result;
+                try {
+                    net.kdt.pojavlaunch.HydronPackImport.install(context, uri, destination, pack);
+                    result = "Imported to " + destination.getName();
+                } catch (Exception e) { result = "Import failed: " + e.getMessage(); }
+                final String message = result;
+                Tools.runOnUiThread(() -> Toast.makeText(context, message, Toast.LENGTH_LONG).show());
+            });
+        });
+    private void hydronImportFolder(String folder) {
+        if (!hasOnlineProfile() || Tools.isDemoProfile(requireContext())) {
+            hasNoOnlineProfileDialog(requireActivity()); return;
+        }
+        hydronFolder = folder;
+        new AlertDialog.Builder(requireContext()).setTitle(folder)
+            .setItems(new String[]{"Import ZIP", "Open folder"}, (dialog, which) -> {
+                if (which == 0) hydronImport.launch(new String[]{"application/zip", "application/octet-stream", "*/*"});
+                else {
+                    java.io.File dir = new java.io.File(getCurrentProfileDirectory(), folder);
+                    if (dir.isDirectory() || dir.mkdirs()) openPath(requireContext(), dir, false);
+                    else Toast.makeText(requireContext(), "Cannot create folder", Toast.LENGTH_LONG).show();
+                }
+            }).setNegativeButton(android.R.string.cancel, null).show();
+    }
+
+    public MainMenuFragment(){'''),
+    ('mNewsButton.setOnClickListener', '''view.findViewById(R.id.hydron_packs).setOnClickListener(v -> hydronImportFolder("resourcepacks"));
+        view.findViewById(R.id.hydron_shaders).setOnClickListener(v -> hydronImportFolder("shaderpacks"));
+        view.findViewById(R.id.hydron_performance).setOnClickListener(v -> requireActivity().findViewById(R.id.setting_button).performClick());
+        mNewsButton.setOnClickListener'''),
+])
+copyfile(assets_dir / "HydronPackImport.java", java / "HydronPackImport.java")
+# Reuse the engine's actual mouse events, not keyboard placeholders.
+layout = json.loads(controls.read_text(encoding="utf-8"))
+for button in layout["mControlDataList"]:
+    code = button.get("keycodes", [0])[0]
+    if code == -3: button["name"] = "⚔"
+    elif code == -4: button["name"] = "+"
+    elif button.get("name") == "Sprint": button["name"] = ">>"
+    elif button.get("name") == "Jump": button["name"] = "↑"
+    elif button.get("name") == "Crouch": button["name"] = "↓"
+for stick in layout.get("mJoystickDataList", []):
+    stick["cornerRadius"] = 0
+    stick["bgColor"] = 0x99616F65 - (1 << 32)
+    stick["strokeColor"] = -2039584
+    stick["strokeWidth"] = 2
+controls.write_text(json.dumps(layout, ensure_ascii=False), encoding="utf-8")
