@@ -26,7 +26,7 @@ final class RuntimeInstaller {
   File base=new File(files,"runtime-"+TAG+"-"+arch);
   File home=new File(base,"java-25-openjdk");
   File marker=new File(base,"verified.sha256");
-  if(home.isDirectory()&&new File(home,"lib/server/libjvm.so").isFile()&&marker.isFile()&&sha.equals(Files.readString(marker.toPath()).trim()))return home;
+  if(home.isDirectory()&&new File(home,"lib/server/libjvm.so").isFile()&&marker.isFile()&&sha.equals(new String(Files.readAllBytes(marker.toPath()), java.nio.charset.StandardCharsets.UTF_8).trim()))return home;
   if(files.getUsableSpace()<700L*1024*1024)throw new IOException("At least 700 MB free space required for installation.");
   File archive=File.createTempFile("java25-",".tar.xz",files);Path stage=Files.createTempDirectory(files.toPath(),"jre-stage-");
   try{
@@ -52,7 +52,7 @@ final class RuntimeInstaller {
    unpack(archive,stage);
    Path runtime=stage.resolve("java-25-openjdk");
    if(!Files.isRegularFile(runtime.resolve("lib/server/libjvm.so"))||!Files.isRegularFile(runtime.resolve("lib/modules"))||!Files.isRegularFile(runtime.resolve("release")))throw new IOException("Incomplete JRE");
-   Files.writeString(stage.resolve("verified.sha256"),sha);
+   Files.write(stage.resolve("verified.sha256"),sha.getBytes(java.nio.charset.StandardCharsets.UTF_8));
    if(base.exists())delete(base.toPath());
    Files.move(stage,base.toPath());return home;
   }finally{Files.deleteIfExists(archive.toPath());if(Files.exists(stage))delete(stage);}
