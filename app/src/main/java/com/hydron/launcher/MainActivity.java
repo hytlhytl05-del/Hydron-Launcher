@@ -18,7 +18,7 @@ public class MainActivity extends Activity {
  private static final int BG=0xff0b1222,CYAN=0xff29dbe5;
  private final ExecutorService io=Executors.newSingleThreadExecutor();
  private ControlMap controls;private TextView versionStatus,selectedVersion;private JSONArray catalog;
- private ElyAuth.Session elySession;private boolean offlineSelected=true;private boolean loggingIn=false;private boolean closed=false;
+ private MicrosoftAuth.Session microsoftSession;private boolean microsoftSelected;private Future<?> microsoftJob;private int authGeneration;private ElyAuth.Session elySession;private boolean offlineSelected=true;private boolean loggingIn=false;private boolean closed=false;
  private LinearLayout body;private Editor editor;private String selected="26.3";private boolean editing=false;private boolean testing=false;
  private int dp(float n){return (int)(getResources().getDisplayMetrics().density*n+.5f);}
  @Override public void onCreate(Bundle b){super.onCreate(b);try{controls=loadControls();selected=getPreferences(0).getString("version","26.3");accountStart();}catch(RuntimeException | LinkageError e){startupError(e);}}
@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
  private void add(LinearLayout to,View v){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(dp(4),dp(5),dp(4),dp(5));to.addView(v,p);}
  private void full(boolean on){if(Build.VERSION.SDK_INT>=30){getWindow().setDecorFitsSystemWindows(!on);WindowInsetsController c=getWindow().getInsetsController();if(c!=null){if(on){c.hide(WindowInsets.Type.systemBars());c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);}else c.show(WindowInsets.Type.systemBars());}}else getWindow().getDecorView().setSystemUiVisibility(on?5894:0);}
  private String localName(){return getPreferences(0).getString("offlineName","Player");}
- private String accountLabel(){return !offlineSelected&&elySession!=null?"Ely.by — "+elySession.name:"Offline — "+localName();}
+ private String accountLabel(){if(microsoftSelected&&microsoftSession!=null&&microsoftSession.valid())return "Microsoft — "+microsoftSession.name;return !offlineSelected&&elySession!=null?"Ely.by — "+elySession.name:"Offline — "+localName();}
  private void home(){
   editing=false;testing=false;ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(BG);
   body=new LinearLayout(this);body.setOrientation(1);body.setPadding(dp(14),dp(12),dp(14),dp(12));scroll.addView(body);setContentView(scroll);
@@ -55,7 +55,8 @@ public class MainActivity extends Activity {
   add(left,button("Resource Packs — إدارة",this::packs));add(left,button("محرر الأزرار — إضافة / حذف / تغيير",this::edit));
   add(left,button("وضع الأداء — حالة الدعم",()->new AlertDialog.Builder(this).setTitle("الأداء").setMessage("FPS ودقة اللعبة وتخصيص RAM غير متاحة قبل دمج المحرك.").setPositiveButton("حسناً",null).show()));
   selectedVersion=text("Java  "+selected,23,0xffffffff);add(right,selectedVersion);add(right,button("اختيار الإصدار الرسمي",this::refreshVersions));versionStatus=text("لم تُجلب قائمة الإصدارات بعد",14,0xffb9cbe0);add(right,versionStatus);
-  Button launch=button("تشغيل Minecraft — غير جاهز",()->{});launch.setEnabled(false);launch.setAlpha(.5f);add(right,launch);
+  Button prepare=button("تنزيل ملف Minecraft الرسمي والتحقق منه",this::prepareClient);prepare.setEnabled(microsoftSelected&&microsoftSession!=null&&microsoftSession.valid());add(right,prepare);
+  Button launch=button("تشغيل Minecraft — المحرك غير جاهز",()->{});launch.setEnabled(false);launch.setAlpha(.5f);add(right,launch);
   add(right,text("يلزم محرك Java وLWJGL متوافقان مع Android. الحساب المحلي أو Ely.by لا يثبت ملكية Minecraft.",14,0xffffcc8a));
   scroll.post(()->{if(!closed&&!editing)full(true);});
  }
@@ -66,24 +67,27 @@ public class MainActivity extends Activity {
   add(l,text("اختر نوع الحساب للمتابعة",18,0xffeffaff));
   add(l,button("Offline — ملف محلي",this::offlineDialog));
   add(l,button("Ely.by — تسجيل الدخول",this::elyDialog));
-  add(l,text("تسجيل Microsoft وتشغيل Minecraft غير متاحين في هذه النسخة بعد.",14,0xffffcc8a));
+  add(l,button("Microsoft — Minecraft Java",this::microsoftDialog));
+  add(l,text("تسجيل Microsoft يحتاج معرّف التطبيق المعتمد. المحرك الكامل قيد التطوير.",14,0xffffcc8a));
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.addView(l);setContentView(scroll);full(true);
  }
  private void accounts(){
-  new AlertDialog.Builder(this).setTitle("الحسابات — "+accountLabel()).setItems(new String[]{"Offline — ملف محلي","Ely.by — تسجيل الدخول","تسجيل خروج Ely.by"},(d,i)->{
+  new AlertDialog.Builder(this).setTitle("الحسابات — "+accountLabel()).setItems(new String[]{"Offline — ملف محلي","Ely.by — تسجيل الدخول","Microsoft — Minecraft Java","تسجيل خروج"},(d,i)->{
    if(i==0)offlineDialog();
    else if(i==1)elyDialog();
-   else{elySession=null;offlineSelected=true;home();toast("تم حذف جلسة Ely.by من ذاكرة التطبيق");}
+   else if(i==2)microsoftDialog();
+   else{elySession=null;microsoftSession=null;microsoftSelected=false;offlineSelected=true;home();toast("تم حذف الجلسات من ذاكرة التطبيق");}
   }).setNegativeButton("إغلاق",null).show();
  }
  private void offlineDialog(){
+  if(loggingIn){toast("أنهِ تسجيل الدخول الجاري أولاً");return;}
   EditText input=new EditText(this);input.setSingleLine(true);input.setText(localName());input.setHint("Player name");
   AlertDialog d=new AlertDialog.Builder(this).setTitle("Offline — اسم الملف المحلي").setMessage("لإعدادات اللعب المحلي المسموح فقط، وليس بديلاً عن شراء اللعبة.").setView(input).setPositiveButton("حفظ",null).setNegativeButton("إلغاء",null).create();
-  d.setOnShowListener(v->d.getButton(-1).setOnClickListener(w->{String n=input.getText().toString().trim();if(!n.matches("[A-Za-z0-9_]{3,16}")){input.setError("3–16 أحرف إنجليزية أو أرقام أو _");return;}getPreferences(0).edit().putString("offlineName",n).apply();offlineSelected=true;d.dismiss();home();}));d.show();
+  d.setOnShowListener(v->d.getButton(-1).setOnClickListener(w->{String n=input.getText().toString().trim();if(!n.matches("[A-Za-z0-9_]{3,16}")){input.setError("3–16 أحرف إنجليزية أو أرقام أو _");return;}getPreferences(0).edit().putString("offlineName",n).apply();microsoftSelected=false;offlineSelected=true;d.dismiss();home();}));d.show();
  }
  private void elyDialog(){
   if(loggingIn){toast("جاري تسجيل الدخول بالفعل");return;}
-  if(elySession!=null){offlineSelected=false;home();return;}
+  if(elySession!=null){microsoftSelected=false;offlineSelected=false;home();return;}
   LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(20),0,dp(20),0);
   EditText user=new EditText(this),password=new EditText(this),otp=new EditText(this);
   user.setHint("Ely.by email or username");user.setSingleLine(true);user.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
@@ -96,9 +100,57 @@ public class MainActivity extends Activity {
    if(u.isEmpty()||p.isEmpty()){user.setError("أدخل بيانات الحساب");return;}
    if(!code.isEmpty()&&!code.matches("[0-9]{6}")){otp.setError("6 digits");return;}
    password.setText("");otp.setText("");d.dismiss();loggingIn=true;toast("جاري الاتصال بـ Ely.by");
-   io.execute(()->{try{ElyAuth.Session session=ElyAuth.login(u,p,code);runOnUiThread(()->{if(closed)return;loggingIn=false;elySession=session;offlineSelected=false;home();toast("تم تسجيل الدخول إلى Ely.by");});}
+   io.execute(()->{try{ElyAuth.Session session=ElyAuth.login(u,p,code);runOnUiThread(()->{if(closed)return;loggingIn=false;elySession=session;microsoftSelected=false;offlineSelected=false;home();toast("تم تسجيل الدخول إلى Ely.by");});}
     catch(Exception e){runOnUiThread(()->{if(closed)return;loggingIn=false;new AlertDialog.Builder(this).setTitle("تعذر تسجيل الدخول").setMessage(e instanceof ElyAuth.AuthException?e.getMessage():"تعذر الاتصال بخادم Ely.by. تحقق من الإنترنت.").setPositiveButton("إعادة المحاولة",(dd,ww)->elyDialog()).setNegativeButton("إغلاق",null).show();});}});
   }));d.show();
+ }
+ private void microsoftDialog(){
+  if(loggingIn){toast("جاري تسجيل الدخول بالفعل");return;}
+  if(microsoftSession!=null&&microsoftSession.valid()){microsoftSelected=true;home();return;}
+  EditText id=new EditText(this);id.setSingleLine(true);id.setHint("Application (client) ID");
+  id.setText(getPreferences(0).getString("microsoftClientId",""));
+  AlertDialog config=new AlertDialog.Builder(this).setTitle("Microsoft — Minecraft Java")
+   .setMessage("أدخل معرّف تطبيق Hydron العام المعتمد لخدمات Minecraft. سيتم إدخال كلمة المرور فقط في صفحة Microsoft الرسمية.")
+   .setView(id).setPositiveButton("متابعة",null).setNegativeButton("إلغاء",null).create();
+  config.setOnShowListener(v->config.getButton(-1).setOnClickListener(w->{
+   String client=id.getText().toString().trim();
+   if(!client.matches("(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")){id.setError("معرّف التطبيق غير صحيح");return;}
+   getPreferences(0).edit().putString("microsoftClientId",client).apply();config.dismiss();startMicrosoft(client);
+  }));config.show();
+ }
+ private void startMicrosoft(String client){
+  loggingIn=true;final int generation=++authGeneration;
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Microsoft — Minecraft Java").setMessage("جاري طلب رمز تسجيل الدخول من Microsoft…")
+   .setPositiveButton("فتح Microsoft",null).setNeutralButton("نسخ الرمز",null).setNegativeButton("إلغاء",null).create();
+  dialog.setOnDismissListener(d->{if(authGeneration==generation){authGeneration++;loggingIn=false;if(microsoftJob!=null)microsoftJob.cancel(true);}});
+  dialog.show();dialog.getButton(-1).setEnabled(false);dialog.getButton(-3).setEnabled(false);
+  microsoftJob=io.submit(()->{
+   try{
+    MicrosoftAuth.Device code=MicrosoftAuth.begin(client);
+    runOnUiThread(()->{if(closed||generation!=authGeneration)return;
+     dialog.setMessage("أدخل الرمز على صفحة Microsoft الرسمية فقط: "+code.user+"\nلا تشارك هذا الرمز مع أي شخص.");
+     dialog.getButton(-1).setEnabled(true);dialog.getButton(-3).setEnabled(true);
+     dialog.getButton(-1).setOnClickListener(v->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(code.uri)));}catch(ActivityNotFoundException e){toast("لا يوجد متصفح متاح");}});
+     dialog.getButton(-3).setOnClickListener(v->{android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);clipboard.setPrimaryClip(ClipData.newPlainText("Microsoft",code.user));});
+    });
+    MicrosoftAuth.Session session=MicrosoftAuth.complete(client,code);
+    runOnUiThread(()->{if(closed||generation!=authGeneration)return;authGeneration++;loggingIn=false;microsoftSession=session;microsoftSelected=true;dialog.dismiss();home();toast("تم التحقق من حساب Minecraft Java");});
+   }catch(Exception e){runOnUiThread(()->{if(closed||generation!=authGeneration)return;authGeneration++;loggingIn=false;dialog.dismiss();
+    new AlertDialog.Builder(this).setTitle("تعذر تسجيل Microsoft").setMessage(e instanceof MicrosoftAuth.AuthError?e.getMessage():"تعذر إكمال تسجيل الدخول. تحقق من الاتصال وإعدادات التطبيق.").setPositiveButton("حسناً",null).show();});}
+  });
+ }
+ private void prepareClient(){
+  if(!microsoftSelected||microsoftSession==null||!microsoftSession.valid()){microsoftDialog();return;}
+  final String version=selected;final MicrosoftAuth.Session session=microsoftSession;
+  new AlertDialog.Builder(this).setTitle("تنزيل Minecraft "+version).setMessage("ينزّل ملف اللعبة الرسمي ويتحقق من SHA-1. قد يستهلك عشرات الميغابايت؛ يفضّل Wi-Fi. لا يشغّل اللعبة بعد.")
+   .setPositiveButton("تنزيل",(d,w)->{
+    versionStatus.setText("جاري تنزيل ملف اللعبة الرسمي…");
+    io.execute(()->{try{
+     final int[] last={-1};
+     ClientPreparation.download(getFilesDir(),version,session,(done,total)->{int percent=(int)(100L*done/total);if(percent!=last[0]){last[0]=percent;runOnUiThread(()->{if(!closed&&!editing&&version.equals(selected))versionStatus.setText("Minecraft JAR: "+percent+"%");});}});
+     runOnUiThread(()->{if(!closed&&!editing&&version.equals(selected))versionStatus.setText("تم تنزيل ملف اللعبة والتحقق منه. المحرك الكامل غير جاهز.");});
+    }catch(Exception e){runOnUiThread(()->{if(!closed&&!editing&&version.equals(selected))versionStatus.setText("تعذر التحضير: "+e.getMessage());});}});
+   }).setNegativeButton("إلغاء",null).show();
  }
  private void refreshVersions(){versionStatus.setText("جاري الاتصال بـ Mojang…");io.execute(()->{try{JSONObject json=Versions.fetch(Versions.MANIFEST);JSONArray a=json.getJSONArray("versions");runOnUiThread(()->{if(editing||isFinishing())return;catalog=a;versionStatus.setText("تم جلب "+a.length()+" إصداراً من المصدر الرسمي");chooseVersion();});}catch(Exception e){runOnUiThread(()->{if(!editing&&!isFinishing())versionStatus.setText("فشل جلب الإصدارات: "+e.getMessage());});}});}
  private void chooseVersion(){
@@ -178,5 +230,5 @@ public class MainActivity extends Activity {
   @Override protected void onDetachedFromWindow(){release();super.onDetachedFromWindow();}
  }
  @Override public void onBackPressed(){if(testing){edit();}else if(editing){save();full(false);home();}else super.onBackPressed();}
- @Override protected void onDestroy(){closed=true;elySession=null;io.shutdownNow();super.onDestroy();}
+ @Override protected void onDestroy(){closed=true;authGeneration++;elySession=null;microsoftSession=null;if(microsoftJob!=null)microsoftJob.cancel(true);io.shutdownNow();super.onDestroy();}
 }
