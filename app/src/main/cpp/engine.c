@@ -6,6 +6,11 @@
 #include <unistd.h>
 #include <limits.h>
 
+/* Android NDK headers may omit the Java SE 8 invocation version. */
+#ifndef JNI_VERSION_1_8
+#define JNI_VERSION_1_8 0x00010008
+#endif
+
 typedef jint (*create_vm_fn)(JavaVM **, void **, void *);
 static int attempted=0;
 static jstring output(JNIEnv *art,const char *s){return (*art)->NewStringUTF(art,s);}

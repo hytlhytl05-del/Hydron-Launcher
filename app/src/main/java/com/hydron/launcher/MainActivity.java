@@ -21,7 +21,7 @@ public class MainActivity extends Activity {
  private ElyAuth.Session elySession;private boolean offlineSelected=true;private boolean loggingIn=false;private boolean closed=false;
  private LinearLayout body;private Editor editor;private String selected="26.3";private boolean editing=false;private boolean testing=false;
  private int dp(float n){return (int)(getResources().getDisplayMetrics().density*n+.5f);}
- @Override public void onCreate(Bundle b){super.onCreate(b);try{controls=loadControls();selected=getPreferences(0).getString("version","26.3");home();}catch(RuntimeException | LinkageError e){startupError(e);}}
+ @Override public void onCreate(Bundle b){super.onCreate(b);try{controls=loadControls();selected=getPreferences(0).getString("version","26.3");accountStart();}catch(RuntimeException | LinkageError e){startupError(e);}}
  private void startupError(Throwable e){
   android.util.Log.e("HydronStartup","Unable to open launcher",e);
   ScrollView s=new ScrollView(this);LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(20),dp(28),dp(20),dp(20));s.addView(l);
@@ -58,6 +58,16 @@ public class MainActivity extends Activity {
   Button launch=button("تشغيل Minecraft — غير جاهز",()->{});launch.setEnabled(false);launch.setAlpha(.5f);add(right,launch);
   add(right,text("يلزم محرك Java وLWJGL متوافقان مع Android. الحساب المحلي أو Ely.by لا يثبت ملكية Minecraft.",14,0xffffcc8a));
   scroll.post(()->{if(!closed&&!editing)full(true);});
+ }
+ private void accountStart(){
+  LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setGravity(Gravity.CENTER);
+  l.setBackgroundColor(BG);l.setPadding(dp(24),dp(16),dp(24),dp(16));
+  add(l,text("H  HYDRON LAUNCHER",26,CYAN));
+  add(l,text("اختر نوع الحساب للمتابعة",18,0xffeffaff));
+  add(l,button("Offline — ملف محلي",this::offlineDialog));
+  add(l,button("Ely.by — تسجيل الدخول",this::elyDialog));
+  add(l,text("تسجيل Microsoft وتشغيل Minecraft غير متاحين في هذه النسخة بعد.",14,0xffffcc8a));
+  ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.addView(l);setContentView(scroll);full(true);
  }
  private void accounts(){
   new AlertDialog.Builder(this).setTitle("الحسابات — "+accountLabel()).setItems(new String[]{"Offline — ملف محلي","Ely.by — تسجيل الدخول","تسجيل خروج Ely.by"},(d,i)->{
